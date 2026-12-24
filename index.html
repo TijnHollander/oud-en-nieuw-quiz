@@ -290,7 +290,7 @@ function again(){H.ph="lobby";H.votes=[];H.qi=-1;H.players.forEach(p=>p.s=0);cha
 
 /* ---------- speler ---------- */
 const G={role:null,st:null,dev:null};let deadline=0,lastSt=0,joinAt=0,pend=null,lastJoin=0,draft="";
-function join(code,name){G.role="p";G.code=code;G.name=name;G.st=null;const r=sess.get("role");G.dev=r&&r.r==="p"&&r.code===code&&r.dev||uid();
+function join(code,name){if(location.hash)history.replaceState(null,"",location.pathname+location.search);G.role="p";G.code=code;G.name=name;G.st=null;const r=sess.get("role");G.dev=r&&r.r==="p"&&r.code===code&&r.dev||uid();
   sess.set("role",{r:"p",code,name,dev:G.dev});joinAt=now();lastSt=0;Net.onup=()=>ping(true);Net.start(code,false,recv);render(true)}
 function ping(hi){lastJoin=now();Net.send({t:"j",d:G.dev,n:G.name,hi:hi?1:0});if(pend)Net.send({t:"a",d:G.dev,...pend})}
 function recv(s){if(!s||!s.pl||!G.role)return;
@@ -350,6 +350,13 @@ function home(msg){key="";const pre=G.pre||cleanCode(location.hash.slice(1)),sav
     h("hr"),h("button",{onclick(){const n=nm();if(n)hostNew(n)}},"Zelf een room maken"),
     saved&&h("button",{onclick(){H=store.get("host");hostStart()}},"Verder met room "+showCode(saved.code)),
     h("button",{class:"q",onclick:()=>editor(()=>home())},"Vragen bewerken (spoilers!)"))}
+
+/* Via QR of link: naam al bekend = meteen in de room, anders alleen nog je naam. */
+function viaLink(code){const known=cleanName(store.get("name")||"");if(known)return join(code,known);
+  key="";const name=h("input",{id:"nm",maxlength:"16",autocomplete:"off",enterkeyhint:"go",placeholder:"Bijv. Sam"}),err=h("p",{class:"y",role:"alert"});
+  const go=()=>{const n=cleanName(name.value);if(!n){err.textContent="Vul eerst je naam in.";return name.focus()}store.set("name",n);join(code,n)};
+  name.onkeydown=e=>{if(e.key==="Enter")go()};
+  show(fireworks(22),h("div",null,h("p",{class:"c"},"Je doet mee met room "+showCode(code)),h("h2",null,"Hoe heet je?")),name,err,h("button",{class:"p",onclick:go},"Meedoen"));name.focus()}
 
 function render(force){if(G.ed)return;const s=G.st,me=my(),host=G.role==="h";
   if(!s||!me){if(key!=="find"||force){key="find";show(h("h2",{class:"y"},"Room "+showCode(G.code)+" zoeken…"),h("p",{id:"find"},"De pagina wordt opgehaald."),h("button",{class:"q",onclick:()=>leave()},"Terug"))}return}
@@ -478,8 +485,8 @@ async function pdf(votes){await document.fonts.load("40px VT323");const W=1240,H
 (function(){const r=sess.get("role"),hash=cleanCode(location.hash.slice(1)),b=okHost(store.get("host"));
   if(!(window.crypto&&crypto.subtle))return show(h("h2",{class:"y"},"Open de quiz via https"),h("p",null,"Zet het bestand op GitHub Pages en open die link."));
   if(r&&r.r==="h"&&b){H=b;return hostStart()}
-  if(r&&r.r==="p"&&/^\d{6}$/.test(r.code)&&(!hash||hash===r.code))return join(r.code,r.name);home()})();
-addEventListener("hashchange",()=>{if(!G.role&&!G.ed){G.pre=cleanCode(location.hash.slice(1));home()}});
+  if(r&&r.r==="p"&&/^\d{6}$/.test(r.code)&&(!hash||hash===r.code))return join(r.code,r.name);hash.length===6?viaLink(hash):home()})();
+addEventListener("hashchange",()=>{const c=cleanCode(location.hash.slice(1));if(!G.role&&!G.ed&&c.length===6)viaLink(c)});
 </script>
 </body>
 </html>
