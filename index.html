@@ -263,7 +263,7 @@ const Net={links:[],onup(){},
 /* ---------- vragenbeheer ---------- */
 const TYPES={mc:"Meerkeuze",est:"Schatten",vote:"Over elkaar"};
 let mine=store.get("mine")||{mc:[],est:[],vote:[]}, uit=new Set(store.get("uit")||[]);
-let cfg=Object.assign({mc:8,est:6,vote:8,sec:30,later:true,pu:2},store.get("cfg"));
+let cfg=Object.assign({mc:8,est:6,vote:8,sec:30,pu:2},store.get("cfg"));
 const pool=t=>[...mine[t].map(q=>({...q,own:1})),...VRAGEN[t].filter(q=>!uit.has(q.x))];
 /* Eigen vragen zonder "mix" komen altijd in de quiz (behalve als ze in deze room al geweest zijn). */
 const vast=q=>q.own&&!q.mix&&!(H&&H.used.includes(q.x)), vastN=t=>pool(t).filter(vast).length;
@@ -293,9 +293,9 @@ function hostUse(i,to){const u=puOpen().find(u=>u.f===i&&u.to==null);if(!u||to==
 function hostGlass(i,k,st){const d=(H.dr||[]).find(d=>d.i===i&&!d.st);if(!d||H.ph!=="q"||k!==H.qk||![1,2].includes(st))return pub();d.st=st;if(!drinking().length)H.end=now()+H.total;changed()}
 
 /* ---------- De Klos: slotronde. Iedereen wijst aan wie in totaal de meeste stemmen kreeg ----------
-   Alleen als de stemuitslagen tot het einde geheim bleven. st: 2 = glas leeg, 1 = half glas, 0 = veilig. */
+   De stemuitslagen blijven altijd geheim tot het einde. st: 2 = glas leeg, 1 = half glas, 0 = veilig. */
 function klosTel(){const t={};for(const v of H.votes)for(const [,n,i] of v.l)if(H.players.some(p=>p.i===i))t[i]=(t[i]||0)+n;return t}
-const klosKan=()=>cfg.later&&H.players.length>1&&Object.keys(klosTel()).length>0;
+const klosKan=()=>H.players.length>1&&Object.keys(klosTel()).length>0;
 function klosStart(){H.ph="k";H.qk=H.rev+"-klos";H.ans={};allAt=0;changed()}
 function klosReveal(){if(H.ph!=="k")return;const t=klosTel(),n=Math.max(...Object.values(t)),A=H.ans,wie=Object.keys(t).map(Number).filter(i=>t[i]===n),zelf=wie.filter(i=>A[i]===i);
   const l=H.players.filter(p=>online(p)||p.i in A||wie.includes(p.i)).map(({i})=>({i,v:i in A?A[i]:null,st:zelf.length?(zelf.includes(i)?0:2):wie.includes(i)?2:wie.includes(A[i])?0:1}));
@@ -338,7 +338,7 @@ function reveal(){if(H.ph!=="q")return;const q=H.qs[H.qi],A=H.ans,ids=Object.key
     if(!win.length&&mag.length){near=true;const b=Math.min(...mag.map(d));win=mag.filter(i=>d(i)<=b+e)}
     H.rv={c:q.a,m:q.m,near,win,nee,a:A}}
   else{const t={};ids.forEach(i=>t[A[i]]=(t[A[i]]||0)+1);const l=Object.entries(t).map(([i,n])=>[H.names[i],n,+i]).sort((a,b)=>b[1]-a[1]);
-    H.votes.push({x:q.x,l});H.rv=cfg.later?{later:1,n:ids.length,win:[]}:{l,win:[]}}
+    H.votes.push({x:q.x,l});H.rv={later:1,n:ids.length,win:[]}}
   H.rv.win.forEach(i=>{const p=H.players.find(p=>p.i===i);if(p)p.s++});changed()}
 function hostTick(){if(!H)return;const on=H.players.map(online).join();if(on!==H.on){H.on=on;changed()}
   if(H.ph==="q"&&(H.dr||[]).some(d=>!d.st)){if(drinking().length&&now()-H.drT<DRINKTIJD)H.end=now()+H.total;else{H.dr.forEach(d=>d.st=d.st||1);H.end=now()+H.total;changed()}}
@@ -351,7 +351,7 @@ function snap(){const s={v:H.rev,ph:H.ph,host:H.dev,pl:H.players.map(p=>({i:p.i,
   if(H.ph==="q"){s.left=H.end-now();s.tot=H.total;s.dr=H.dr||[];s.fz=drinking().length?1:0}
   if(H.ph==="q"||H.ph==="r")s.pu=puOpen().map(u=>({f:u.f,c:u.to==null?0:1,nw:u.g===H.qi?1:0}));
   if(H.ph==="r"||H.ph==="q")s.hit=(H.pu||[]).filter(u=>u.used).map(u=>u.to);
-  if(H.ph==="r"){s.rv=H.rv;s.kl=klosKan()?1:0;s.kw=s.kl?0:Object.keys(klosTel()).length&&H.players.length>1?1:2}
+  if(H.ph==="r"){s.rv=H.rv;s.kl=klosKan()?1:0;s.kw=s.kl?0:1}
   if(H.ph==="k"||H.ph==="kr"){s.qk=H.qk;s.an=Object.keys(H.ans).map(Number)}
   if(H.ph==="kr")s.kr=H.kr;
   if(H.ph==="end")s.votes=H.votes;return s}
@@ -638,7 +638,7 @@ function lobby(s,me,host){const url=location.origin==="null"||location.protocol=
     h("div",null,h("h3",{class:"c"},"In de room ("+s.pl.length+")"),list),h("hr"),
     h("div",{class:"st"},h("h3",{class:"c"},"Aantal vragen"),step("mc"),step("est"),step("vote"),
       h("h3",{class:"c"},"Seconden per vraag"),seg([[20,"20"],[30,"30"],[45,"45"],[60,"60"]],cfg.sec,v=>cfg.sec=v),
-      h("h3",{class:"c"},"Stemuitslagen tonen"),seg([[true,"Op het einde"],[false,"Meteen"]],cfg.later,v=>cfg.later=v),h("p",{class:"dim",style:"font-size:16px"},cfg.later?"Jullie sluiten af met De Klos: raad wie de meeste stemmen kreeg, of drink.":"De slotronde De Klos wordt overgeslagen, want dan kan iedereen meetellen. Je kunt hem op het einde toch starten."),
+      h("p",{class:"dim",style:"font-size:16px"},cnt("vote")?"De stemuitslagen blijven geheim tot het einde. Jullie sluiten af met De Klos: raad wie de meeste stemmen kreeg, of drink.":"Zonder vragen over elkaar is er geen slotronde De Klos."),
       h("h3",{class:"c"},"Power-ups"),seg([[0,"Uit"],[1,"1"],[2,"2"]],cfg.pu,v=>cfg.pu=v),h("p",{class:"dim",style:"font-size:16px"},"Wie er een vindt, kiest iemand die eerst z'n glas leeg moet drinken."),
       h("button",{class:"q",onclick:()=>editor(()=>render(true))},"Vragen bewerken (spoilers!)")),
     h("div",{class:"push st"},!ok&&h("p",{class:"y"},tot?"Je hebt minstens 2 spelers nodig om te starten.":"Kies minstens 1 vraag."),
@@ -675,8 +675,7 @@ const pie=l=>{const ps=pieParts(l);return h("div",{class:"pie"},pieCanvas(ps),h(
 const voteCard=(x,l)=>h("section",{class:"card st"},x&&h("h3",{style:"color:var(--w)"},x),l.length?[h("div",null,h("p",{class:"who"},top1(l)),h("p",{class:"dim"},l[0][1]+" van de "+stem(l.reduce((a,p)=>a+p[1],0)))),pie(l)]:h("p",{class:"dim"},"Niemand heeft gestemd."));
 const top1=l=>l.filter(x=>x[1]===l[0][1]).map(x=>x[0]).join(" & ");
 function result(s,me,host){const q=s.q,r=s.rv,won=r.win.includes(me.i),mineIn=s.an.includes(me.i);let b;
-  if(q.t==="vote")b=r.later?[h("p",{class:"big"},"De stemmen zijn binnen"),h("p",null,r.n+(r.n===1?" stem":" stemmen")+" geteld. De uitslag hoor je pas op het einde.")]
-    :voteCard(null,r.l);
+  if(q.t==="vote")b=[h("p",{class:"big"},"De stemmen zijn binnen"),h("p",null,r.n+(r.n===1?" stem":" stemmen")+" geteld. De uitslag hoor je pas op het einde.")];
   else{const verdict=h("p",{class:"big",style:won?"color:var(--g)":""},won?"+1 punt!":(r.nee||[]).includes(me.i)&&mineIn?"Overgeslagen, geen punt":mineIn?(q.t==="mc"?"Helaas, fout":"Net niet"):"Te laat");
     if(q.t==="mc"){const n=q.o.map((_,i)=>Object.values(r.a).filter(v=>v===i).length),tot=n.reduce((a,b)=>a+b,0),ps=q.o.map((o,i)=>({n:"ABCD"[i],k:n[i],f:tot?n[i]/tot:0,c:["#2d6fc4","#c04a1b","#147d58","#956200"][i]}));
       b=[verdict,tot>0&&h("div",{class:"card pie",style:"justify-content:center"},pieCanvas(ps)),h("div",{class:"st"},q.o.map((o,i)=>{const w=Object.keys(r.a).filter(j=>r.a[j]===i).map(j=>nameOf(s,j));return h("div",{class:"opt o"+i+(i===r.c?" ja":"")},h("b",null,"ABCD"[i]),h("span",null,o,w.length>0&&h("small",null,w.join(", "))),h("span",{class:"tag"},i===r.c&&h("span",null,"✓ Goed"),h("span",{class:"dim",style:"display:block;font-weight:400"},w.length+"×")))}))]}
@@ -686,8 +685,7 @@ function result(s,me,host){const q=s.q,r=s.rv,won=r.win.includes(me.i),mineIn=s.
   const last=s.qi+1>=s.qn;
   const gev=(s.pu||[]).some(u=>u.nw&&!u.c&&u.f!==me.i);
   show(won&&fireworks(16),headQ(s),h("h2",{style:"font-size:23px"},q.x),b,q.t!=="vote"&&h("div",null,h("h3",{class:"c"},"Stand"),board(s,me,5)),gev&&h("p",{class:"card y"},"Iemand heeft een power-up gevonden. Hou je glas in de gaten."),
-    h("div",{class:"push"+(r.later?" stage":"")},r.later&&scene(q),last&&s.kw>0&&h("p",{class:"dim"},s.kw===1?"De Klos wordt overgeslagen, omdat de stemuitslagen al steeds te zien waren.":"Geen slotronde De Klos: er zijn geen stemmen op elkaar uitgebracht."),
-      host&&last&&s.kw===1&&h("button",{style:"margin:10px 0",onclick:()=>klosStart()},"Toch De Klos spelen"),
+    h("div",{class:"push"+(r.later?" stage":"")},r.later&&scene(q),last&&s.kw>0&&h("p",{class:"dim"},"Geen slotronde De Klos: er zijn geen stemmen op elkaar uitgebracht."),
       host?h("button",{class:"p",onclick:()=>goQ(H.qi+1)},last?(s.kl?"Naar de slotronde":"Naar de uitslag"):"Volgende vraag"):h("p",{class:"dim"},last?(s.kl?"De host start zo de slotronde.":"De host opent zo de uitslag."):"De host start zo de volgende vraag.")))}
 
 /* De Klos: aanwijzen, aftellen, onthullen */
