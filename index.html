@@ -351,7 +351,7 @@ function snap(){const s={v:H.rev,ph:H.ph,host:H.dev,pl:H.players.map(p=>({i:p.i,
   if(H.ph==="q"){s.left=H.end-now();s.tot=H.total;s.dr=H.dr||[];s.fz=drinking().length?1:0}
   if(H.ph==="q"||H.ph==="r")s.pu=puOpen().map(u=>({f:u.f,c:u.to==null?0:1,nw:u.g===H.qi?1:0}));
   if(H.ph==="r"||H.ph==="q")s.hit=(H.pu||[]).filter(u=>u.used).map(u=>u.to);
-  if(H.ph==="r"){s.rv=H.rv;s.kl=klosKan()?1:0}
+  if(H.ph==="r"){s.rv=H.rv;s.kl=klosKan()?1:0;s.kw=s.kl?0:Object.keys(klosTel()).length&&H.players.length>1?1:2}
   if(H.ph==="k"||H.ph==="kr"){s.qk=H.qk;s.an=Object.keys(H.ans).map(Number)}
   if(H.ph==="kr")s.kr=H.kr;
   if(H.ph==="end")s.votes=H.votes;return s}
@@ -604,7 +604,9 @@ function render(force){if(G.ed)return;const s=G.st,me=my(),host=G.role==="h";
   const k=[s.ph,s.qk,done,vraagt?"":s.v].join("|");
   if(vraagt&&k===key){const c=$("#cnt");if(c)c.textContent=cntTxt(s);const d=$("#dr");if(d)d.textContent=drTxt(s,me);return}
   if(!force&&k===key)return;const y=scrollY,same=key.split("|")[0]===s.ph&&!vraagt;key=k;
-  ({lobby,q:question,r:result,k:klosKies,kr:klosUitslag,end:ending})[s.ph](s,me,host);if(same)scrollTo(0,y)}
+  const scherm={lobby,q:question,r:result,k:klosKies,kr:klosUitslag,end:ending}[s.ph];
+  if(!scherm)return show(h("h2",{class:"y"},"Je hebt een oude versie van de quiz"),h("p",null,"Ververs om verder te spelen. Je punten blijven staan."),h("button",{class:"p",onclick:nieuwste},"Verversen"));
+  scherm(s,me,host);if(same)scrollTo(0,y)}
 const drTxt=(s,me)=>(s.dr||[]).map(d=>{const n=nameOf(s,d.i),w=d.lot?"Het lot":d.f===me.i?"Jij":nameOf(s,d.f);
   return d.i===me.i?(d.st===2?"Je slaat het glas over, dus deze vraag levert je geen punt op.":""):d.st===2?n+" slaat het glas over.":d.st?n+" heeft het glas leeg!":w+(d.f===me.i&&!d.lot?" laat ":" laat ")+n+" eerst een glas leegdrinken."}).filter(Boolean).join(" ");
 /* Pop-up en knop rechtsonder voor power-ups */
@@ -636,7 +638,7 @@ function lobby(s,me,host){const url=location.origin==="null"||location.protocol=
     h("div",null,h("h3",{class:"c"},"In de room ("+s.pl.length+")"),list),h("hr"),
     h("div",{class:"st"},h("h3",{class:"c"},"Aantal vragen"),step("mc"),step("est"),step("vote"),
       h("h3",{class:"c"},"Seconden per vraag"),seg([[20,"20"],[30,"30"],[45,"45"],[60,"60"]],cfg.sec,v=>cfg.sec=v),
-      h("h3",{class:"c"},"Stemuitslagen tonen"),seg([[true,"Op het einde"],[false,"Meteen"]],cfg.later,v=>cfg.later=v),h("p",{class:"dim",style:"font-size:16px"},cfg.later?"Jullie sluiten af met De Klos: raad wie de meeste stemmen kreeg, of drink.":"De slotronde De Klos vervalt, want dan kan iedereen meetellen."),
+      h("h3",{class:"c"},"Stemuitslagen tonen"),seg([[true,"Op het einde"],[false,"Meteen"]],cfg.later,v=>cfg.later=v),h("p",{class:"dim",style:"font-size:16px"},cfg.later?"Jullie sluiten af met De Klos: raad wie de meeste stemmen kreeg, of drink.":"De slotronde De Klos wordt overgeslagen, want dan kan iedereen meetellen. Je kunt hem op het einde toch starten."),
       h("h3",{class:"c"},"Power-ups"),seg([[0,"Uit"],[1,"1"],[2,"2"]],cfg.pu,v=>cfg.pu=v),h("p",{class:"dim",style:"font-size:16px"},"Wie er een vindt, kiest iemand die eerst z'n glas leeg moet drinken."),
       h("button",{class:"q",onclick:()=>editor(()=>render(true))},"Vragen bewerken (spoilers!)")),
     h("div",{class:"push st"},!ok&&h("p",{class:"y"},tot?"Je hebt minstens 2 spelers nodig om te starten.":"Kies minstens 1 vraag."),
@@ -684,7 +686,9 @@ function result(s,me,host){const q=s.q,r=s.rv,won=r.win.includes(me.i),mineIn=s.
   const last=s.qi+1>=s.qn;
   const gev=(s.pu||[]).some(u=>u.nw&&!u.c&&u.f!==me.i);
   show(won&&fireworks(16),headQ(s),h("h2",{style:"font-size:23px"},q.x),b,q.t!=="vote"&&h("div",null,h("h3",{class:"c"},"Stand"),board(s,me,5)),gev&&h("p",{class:"card y"},"Iemand heeft een power-up gevonden. Hou je glas in de gaten."),
-    h("div",{class:"push"+(r.later?" stage":"")},r.later&&scene(q),host?h("button",{class:"p",onclick:()=>goQ(H.qi+1)},last?(s.kl?"Naar de slotronde":"Naar de uitslag"):"Volgende vraag"):h("p",{class:"dim"},last?(s.kl?"De host start zo de slotronde.":"De host opent zo de uitslag."):"De host start zo de volgende vraag.")))}
+    h("div",{class:"push"+(r.later?" stage":"")},r.later&&scene(q),last&&s.kw>0&&h("p",{class:"dim"},s.kw===1?"De Klos wordt overgeslagen, omdat de stemuitslagen al steeds te zien waren.":"Geen slotronde De Klos: er zijn geen stemmen op elkaar uitgebracht."),
+      host&&last&&s.kw===1&&h("button",{style:"margin:10px 0",onclick:()=>klosStart()},"Toch De Klos spelen"),
+      host?h("button",{class:"p",onclick:()=>goQ(H.qi+1)},last?(s.kl?"Naar de slotronde":"Naar de uitslag"):"Volgende vraag"):h("p",{class:"dim"},last?(s.kl?"De host start zo de slotronde.":"De host opent zo de uitslag."):"De host start zo de volgende vraag.")))}
 
 /* De Klos: aanwijzen, aftellen, onthullen */
 function klosKies(s,me,host){const done=s.an.includes(me.i)||!!pend,v=G.mine&&G.mine.q===s.qk?G.mine.v:null;
@@ -777,6 +781,15 @@ async function pdf(votes){await document.fonts.load("40px VT323");const W=1240,H
     obj(a+2,()=>{put("<</Type/XObject/Subtype/Image/Width "+W+"/Height "+Hh+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+j.length+">>stream\n");put(j);put("\nendstream")})});
   const xr=len,N=3+n*3;put("xref\n0 "+N+"\n0000000000 65535 f \n"+off.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer<</Size "+N+"/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF");
   const u=URL.createObjectURL(new Blob(parts,{type:"application/pdf"})),a=h("a",{href:u,download:"oud-en-nieuw-quiz-uitslag.pdf"});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+
+/* ---------- altijd de nieuwste versie: telefoons bewaren een oude pagina soms nog minuten ---------- */
+async function nieuwste(){try{await fetch(location.pathname+location.search,{cache:"reload"})}catch{}location.reload()}
+async function checkVersie(){if(!location.protocol.startsWith("http"))return;try{
+  const m=(await fetch(location.pathname+location.search,{cache:"reload"})).headers.get("last-modified");if(!m||Date.parse(m)<=Date.parse(document.lastModified)+2000||sess.get("versie")===m)return;
+  const s=G.st,typt=[...document.querySelectorAll("input,textarea")].some(i=>i.value&&i.type!=="file"&&i.id!=="nm"&&i.id!=="cd");if(G.ed||typt||s&&s.ph!=="lobby")return;
+  sess.set("versie",m);const n=$("#nm");if(n&&cleanName(n.value))store.set("name",cleanName(n.value));location.reload()}catch{}}
+let checkT=Date.now();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&now()-checkT>60000){checkT=now();checkVersie()}});
+checkVersie();
 
 /* ---------- start ---------- */
 (function(){const r=sess.get("role"),hash=cleanCode(location.hash.slice(1)),b=okHost(store.get("host"));
