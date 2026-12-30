@@ -785,7 +785,8 @@ function importQ(txt,mix,tel){let d;try{d=JSON.parse(txt.slice(txt.indexOf("{"),
     if(t==="mc"){if(!Array.isArray(q.o)||q.o.length!==4||![0,1,2,3].includes(q.c))continue;o.o=q.o.map(a=>str(a,90));if(o.o.some(a=>!a))continue;o.c=q.c}
     if(t==="est"){if(!num(q.a)||!num(q.m)||q.m<0)continue;o.a=q.a;o.m=q.m;o.u=str(q.u,16);if(q.jaar)o.jaar=1}
     if(mix)o.mix=1;const i=mine[t].findIndex(m=>m.x===o.x||[].concat(q.was||[]).includes(m.x));n++;if(tel)continue;if(i<0)mine[t].push(o);else mine[t][i]=o}
-  if(n&&!tel){store.set("mine",mine);for(const t in TYPES)cfg[t]=cnt(t);saveCfg()}return n}
+  /* "weg": vragen die niet meer mee mogen doen, ook als ze al op dit toestel stonden */
+  if(n&&!tel){const weg=[].concat(d.weg||[]);for(const t in TYPES)mine[t]=mine[t].filter(m=>!weg.includes(m.x));store.set("mine",mine);for(const t in TYPES)cfg[t]=cnt(t);saveCfg()}return n}
 function vraag(titel,tekst,knoppen){const o=h("div",{class:"ovl"}),app=$("#app"),dicht=f=>{o.remove();app.inert=false;f&&f()},t=h("h2",{tabindex:"-1"},titel);
   o.append(h("div",{class:"dlg",role:"dialog","aria-modal":"true"},t,h("p",null,tekst),knoppen.map(([l,c,f])=>h("button",{class:c,onclick:()=>dicht(f)},l))));document.body.append(o);app.inert=true;t.focus()}
 function importBox(re){const msg=h("p",{class:"y",role:"status"}),ta=h("textarea",{rows:"3",placeholder:"Of plak hier de tekst uit het bestand","aria-label":"Tekst met vragen"});
