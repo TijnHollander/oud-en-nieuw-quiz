@@ -292,8 +292,9 @@ function hostUse(i,to){const u=puOpen().find(u=>u.f===i&&u.to==null);if(!u||to==
 function hostGlass(i,k,st){const d=(H.dr||[]).find(d=>d.i===i&&!d.st);if(!d||H.ph!=="q"||k!==H.qk||![1,2].includes(st))return pub();d.st=st;if(!drinking().length)H.end=now()+H.total;changed()}
 
 /* ---------- De Klos: slotronde. Iedereen wijst aan wie in totaal de meeste stemmen kreeg ----------
-   De stemuitslagen blijven altijd geheim tot het einde. st: 2 = glas leeg, 1 = half glas, 0 = veilig. */
+   Na elke stemvraag zie je de uitslag, behalve bij de laatste paar: zo blijft de klos spannend. st: 2 = glas leeg, 1 = half glas, 0 = veilig. */
 function klosTel(){const t={};for(const v of H.votes)for(const [,n,i] of v.l)if(H.players.some(p=>p.i===i))t[i]=(t[i]||0)+n;return t}
+const GEHEIM=3, stemGeheim=()=>{const v=H.qs.filter(q=>q.t==="vote").length,na=H.qs.slice(H.qi+1).filter(q=>q.t==="vote").length;return na<Math.min(GEHEIM,Math.floor(v/2))};
 const klosKan=()=>H.players.length>1&&Object.keys(klosTel()).length>0;
 function klosStart(){H.ph="k";H.qk=H.rev+"-klos";H.ans={};allAt=0;changed()}
 function klosReveal(){if(H.ph!=="k")return;const t=klosTel(),n=Math.max(...Object.values(t)),A=H.ans,wie=Object.keys(t).map(Number).filter(i=>t[i]===n),zelf=wie.filter(i=>A[i]===i);
@@ -337,7 +338,7 @@ function reveal(){if(H.ph!=="q")return;const q=H.qs[H.qi],A=H.ans,ids=Object.key
     if(!win.length&&mag.length){near=true;const b=Math.min(...mag.map(d));win=mag.filter(i=>d(i)<=b+e)}
     H.rv={c:q.a,m:q.m,near,win,nee,a:A}}
   else{const t={};ids.forEach(i=>t[A[i]]=(t[A[i]]||0)+1);const l=Object.entries(t).map(([i,n])=>[H.names[i],n,+i]).sort((a,b)=>b[1]-a[1]);
-    H.votes.push({x:q.x,l});H.rv={later:1,n:ids.length,win:[]}}
+    H.votes.push({x:q.x,l});H.rv=stemGeheim()?{later:1,n:ids.length,win:[]}:{l,win:[]}}
   H.rv.win.forEach(i=>{const p=H.players.find(p=>p.i===i);if(p)p.s++});changed()}
 function hostTick(){if(!H)return;const on=H.players.map(online).join();if(on!==H.on){H.on=on;changed()}
   if(H.ph==="q"&&(H.dr||[]).some(d=>!d.st)){if(drinking().length&&now()-H.drT<DRINKTIJD)H.end=now()+H.total;else{H.dr.forEach(d=>d.st=d.st||1);H.end=now()+H.total;changed()}}
@@ -698,7 +699,7 @@ function lobby(s,me,host){const url=location.origin==="null"||location.protocol=
     h("div",null,h("h3",{class:"c"},"In de room ("+s.pl.length+")"),list),h("hr"),
     h("div",{class:"st"},h("h3",{class:"c"},"Aantal vragen"),step("mc"),step("est"),step("vote"),
       h("h3",{class:"c"},"Seconden per vraag"),seg([[20,"20"],[30,"30"],[45,"45"],[60,"60"]],cfg.sec,v=>cfg.sec=v),
-      h("p",{class:"dim",style:"font-size:16px"},cnt("vote")?"De stemuitslagen blijven geheim tot het einde. Jullie sluiten af met De Klos: raad wie de meeste stemmen kreeg, of drink.":"Zonder vragen over elkaar is er geen slotronde De Klos."),
+      h("p",{class:"dim",style:"font-size:16px"},cnt("vote")?"Na elke stemvraag zie je wie de meeste stemmen kreeg. Alleen de laatste paar blijven geheim, voor de slotronde De Klos: raad wie in totaal de meeste stemmen kreeg, of drink.":"Zonder vragen over elkaar is er geen slotronde De Klos."),
       h("h3",{class:"c"},"Power-ups"),seg([[0,"Uit"],[1,"1"],[2,"2"]],cfg.pu,v=>cfg.pu=v),h("p",{class:"dim",style:"font-size:16px"},"Wie er een vindt, kiest iemand die eerst z'n glas leeg moet drinken."),
       h("button",{class:"q",onclick:()=>editor(()=>render(true))},"Vragen bewerken (spoilers!)")),
     h("div",{class:"push st"},!ok&&h("p",{class:"y"},tot?"Je hebt minstens 2 spelers nodig om te starten.":"Kies minstens 1 vraag."),
@@ -735,7 +736,7 @@ const pie=l=>{const ps=pieParts(l);return h("div",{class:"pie"},pieCanvas(ps),h(
 const voteCard=(x,l)=>h("section",{class:"card st"},x&&h("h3",{style:"color:var(--w)"},x),l.length?[h("div",null,h("p",{class:"who"},top1(l)),h("p",{class:"dim"},l[0][1]+" van de "+stem(l.reduce((a,p)=>a+p[1],0)))),pie(l)]:h("p",{class:"dim"},"Niemand heeft gestemd."));
 const top1=l=>l.filter(x=>x[1]===l[0][1]).map(x=>x[0]).join(" & ");
 function result(s,me,host){const q=s.q,r=s.rv,won=r.win.includes(me.i),mineIn=s.an.includes(me.i);let b;
-  if(q.t==="vote")b=[h("p",{class:"big"},"De stemmen zijn binnen"),h("p",null,r.n+(r.n===1?" stem":" stemmen")+" geteld. De uitslag hoor je pas op het einde.")];
+  if(q.t==="vote")b=r.later?[h("p",{class:"big"},"Deze blijft geheim"),h("p",null,r.n+(r.n===1?" stem":" stemmen")+" geteld. De laatste uitslagen hoor je pas na De Klos.")]:voteCard(null,r.l);
   else{const verdict=h("p",{class:"big",style:won?"color:var(--g)":""},won?"+1 punt!":(r.nee||[]).includes(me.i)&&mineIn?"Overgeslagen, geen punt":mineIn?(q.t==="mc"?"Helaas, fout":"Net niet"):"Te laat");
     if(q.t==="mc"){const n=q.o.map((_,i)=>Object.values(r.a).filter(v=>v===i).length),tot=n.reduce((a,b)=>a+b,0),ps=q.o.map((o,i)=>({n:"ABCD"[i],k:n[i],f:tot?n[i]/tot:0,c:["#2d6fc4","#c04a1b","#147d58","#956200"][i]}));
       b=[verdict,tot>0&&h("div",{class:"card pie",style:"justify-content:center"},pieCanvas(ps)),h("div",{class:"st"},q.o.map((o,i)=>{const w=Object.keys(r.a).filter(j=>r.a[j]===i).map(j=>nameOf(s,j));return h("div",{class:"opt o"+i+(i===r.c?" ja":"")},h("b",null,"ABCD"[i]),h("span",null,o,w.length>0&&h("small",null,w.join(", "))),h("span",{class:"tag"},i===r.c&&h("span",null,"✓ Goed"),h("span",{class:"dim",style:"display:block;font-weight:400"},w.length+"×")))}))]}
